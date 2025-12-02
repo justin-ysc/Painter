@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>簡易小畫家</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            overscroll-behavior: none; /* 防止手機下拉刷新 */
+        }
+        canvas {
+            touch-action: none; /* 防止畫圖時觸發滾動 */
+            cursor: crosshair;
+        }
+        .tool-btn.active {
+            background-color: #e0e7ff; /* indigo-100 */
+            border-color: #4f46e5; /* indigo-600 */
+            color: #4f46e5;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col font-sans overflow-hidden select-none">
+
+    <!-- 頂部工具列 -->
+    <div class="bg-white shadow-md p-2 flex flex-wrap items-center justify-between gap-2 z-10 shrink-0">
+        
+        <!-- 左側：標題與基本工具 -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-hide">
+            <h1 class="text-lg font-bold text-gray-700 hidden sm:block mr-2">小畫家</h1>
+            
+            <!-- 工具按鈕群組 -->
+            <div class="flex bg-gray-100 p-1 rounded-lg gap-1">
+                <button onclick="setTool('brush')" id="btn-brush" class="tool-btn active p-2 rounded hover:bg-white transition" title="奇異筆">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+                </button>
+                <button onclick="setTool('eraser')" id="btn-eraser" class="tool-btn p-2 rounded hover:bg-white transition" title="橡皮擦">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                </button>
+                <button onclick="setTool('rect')" id="btn-rect" class="tool-btn p-2 rounded hover:bg-white transition" title="矩形">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>
+                </button>
+                <button onclick="setTool('circle')" id="btn-circle" class="tool-btn p-2 rounded hover:bg-white transition" title="圓形">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- 中間：屬性設定 -->
+        <div class="flex items-center gap-4 border-l border-r border-gray-200 px-4">
+            <!-- 顏色選擇 -->
+            <div class="flex flex-col items-center">
+                <input type="color" id="colorPicker" value="#000000" class="w-8 h-8 rounded cursor-pointer border-0 bg-transparent p-0">
+                <span class="text-[10px] text-gray-500">顏色</span>
+            </div>
+
+            <!-- 粗細調整 -->
+            <div class="flex flex-col w-24">
+                <input type="range" id="sizeSlider" min="1" max="50" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                <div class="flex justify-between text-[10px] text-gray-500">
+                    <span>細</span>
+                    <span id="sizeValue">5px</span>
+                    <span>粗</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：操作按鈕 -->
+        <div class="flex items-center gap-2">
+            <button onclick="clearCanvas()" class="flex items-center gap-1 px-3 py-1.5 bg-red-50 text-red-600 rounded hover:bg-red-100 transition text-sm font-medium">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                <span class="hidden sm:inline">清除</span>
+            </button>
+            <button onclick="saveCanvas()" class="flex items-center gap-1 px-3 py-1.5 bg-indigo-600 text-white rounded hover:bg-indigo-700 transition shadow-sm text-sm font-medium">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                <span class="hidden sm:inline">下載</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 畫布區域 -->
+    <div id="canvas-container" class="flex-grow relative bg-gray-200 overflow-hidden flex items-center justify-center p-4">
+        <canvas id="drawingCanvas" class="bg-white shadow-lg rounded-sm touch-none"></canvas>
+    </div>
+
+    <script>
+        // 初始化變數
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+        
+        // 狀態變數
+        let isDrawing = false;
+        let currentTool = 'brush'; // brush, eraser, rect, circle
+        let startX, startY;
+        let snapshot; // 用於儲存畫布狀態，防止形狀拖曳時留下殘影
+        
+        // 設定工具
+        const colorPicker = document.getElementById('colorPicker');
+        const sizeSlider = document.getElementById('sizeSlider');
+        const sizeValueDisplay = document.getElementById('sizeValue');
+
+        // 初始化畫布大小
+        function resizeCanvas() {
+            // 獲取容器大小
+            const rect = container.getBoundingClientRect();
+            // 預留一點邊距
+            canvas.width = rect.width - 32; 
+            canvas.height = rect.height - 32;
+            
+            // 重置後背景會變透明，需要填滿白色
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // 頁面載入時初始化
+        window.addEventListener('load', () => {
+            resizeCanvas();
+        });
+
+        // 視窗大小改變時 (注意：這會清空畫布，實際應用可能需要保留內容)
+        // 為了簡單起見，這裡不自動重置大小以免作畫中途被清空，
+        // 僅在初始化時設定最適合的大小。
+
+        // 工具切換邏輯
+        function setTool(tool) {
+            currentTool = tool;
+            
+            // 更新按鈕樣式
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`btn-${tool}`).classList.add('active');
+        }
+
+        // 監聽粗細滑桿
+        sizeSlider.addEventListener('input', (e) => {
+            sizeValueDisplay.textContent = `${e.target.value}px`;
+        });
+
+        // 取得座標 (兼容滑鼠與觸控)
+        function getCoordinates(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        // 開始繪畫
+        const startDraw = (e) => {
+            isDrawing = true;
+            const coords = getCoordinates(e);
+            startX = coords.x;
+            startY = coords.y;
+
+            ctx.beginPath();
+            ctx.lineWidth = sizeSlider.value;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (currentTool === 'eraser') {
+                ctx.strokeStyle = '#ffffff'; // 橡皮擦就是白色畫筆
+            } else {
+                ctx.strokeStyle = colorPicker.value;
+                ctx.fillStyle = colorPicker.value;
+            }
+
+            // 如果是形狀工具，保存當前畫布狀態
+            if (currentTool === 'rect' || currentTool === 'circle') {
+                snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            } else {
+                // 畫筆模式下直接開始畫點
+                ctx.moveTo(startX, startY);
+                // 修正：點擊一下也能畫出一個點
+                ctx.lineTo(startX, startY);
+                ctx.stroke();
+            }
+        };
+
+        // 繪畫過程
+        const drawing = (e) => {
+            if (!isDrawing) return;
+            // 防止手機滾動
+            if(e.type.includes('touch')) e.preventDefault();
+
+            const coords = getCoordinates(e);
+
+            if (currentTool === 'brush' || currentTool === 'eraser') {
+                ctx.lineTo(coords.x, coords.y);
+                ctx.stroke();
+            } else if (currentTool === 'rect') {
+                // 恢復畫布狀態，避免拖曳痕跡
+                ctx.putImageData(snapshot, 0, 0);
+                drawRect(coords.x, coords.y);
+            } else if (currentTool === 'circle') {
+                ctx.putImageData(snapshot, 0, 0);
+                drawCircle(coords.x, coords.y);
+            }
+        };
+
+        // 結束繪畫
+        const stopDraw = () => {
+            if (!isDrawing) return;
+            isDrawing = false;
+            ctx.closePath(); // 結束路徑
+        };
+
+        // 畫矩形邏輯
+        function drawRect(currX, currY) {
+            let w = currX - startX;
+            let h = currY - startY;
+            // 這裡設定為描邊，如果你想要填滿，可以用 ctx.fillRect
+            ctx.strokeRect(startX, startY, w, h);
+        }
+
+        // 畫圓形邏輯
+        function drawCircle(currX, currY) {
+            ctx.beginPath();
+            // 計算半徑
+            let radius = Math.sqrt(Math.pow((startX - currX), 2) + Math.pow((startY - currY), 2));
+            ctx.arc(startX, startY, radius, 0, 2 * Math.PI);
+            ctx.stroke(); // 這裡也是描邊
+        }
+
+        // 清除畫布
+        function clearCanvas() {
+            if(confirm('確定要清除畫布嗎？')) {
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        // 下載圖片
+        function saveCanvas() {
+            const link = document.createElement('a');
+            link.download = `my-drawing-${Date.now()}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        // 事件監聽器綁定
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', drawing);
+        canvas.addEventListener('mouseup', stopDraw);
+        canvas.addEventListener('mouseout', stopDraw); // 滑鼠移出畫布時停止
+
+        // 觸控事件綁定 (手機平板支援)
+        canvas.addEventListener('touchstart', startDraw);
+        canvas.addEventListener('touchmove', drawing);
+        canvas.addEventListener('touchend', stopDraw);
+
+    </script>
+</body>
+</html>
